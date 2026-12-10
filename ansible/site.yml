@@ -1,0 +1,59 @@
+---
+- name: Базовая настройка и публикация приложения
+  hosts: web
+  become: true
+  vars:
+    site_name: devops.local
+    site_root: /var/www/devops-site
+    app_dir: /home/devops/app
+  tasks:
+    - name: Установить базовые пакеты
+      ansible.builtin.apt:
+        name:
+          - nginx
+          - rsync
+          - ufw
+        state: present
+        update_cache: true
+
+    - name: Проверить наличие каталога сайта
+      ansible.builtin.file:
+        path: "{{ site_root }}"
+        state: directory
+        owner: devops
+        group: devops
+        mode: "0755"
+
+    - name: Развернуть конфигурацию виртуального хоста
+      ansible.builtin.template:
+        src: devops-site.conf.j2
+        dest: /etc/nginx/sites-available/devops-site
+        mode: "0644"
+      notify: reload nginx
+
+    - name: Включить виртуальный хост
+      ansible.builtin.file:
+        src: /etc/nginx/sites-available/devops-site
+        dest: /etc/nginx/sites-enabled/devops-site
+        state: link
+      notify: reload nginx
+
+    - name: Убедиться, что приложение запущено
+      ansible.builtin.shell: docker compose up -d
+      args:
+        chdir: "{{ app_dir }}"
+      register: compose_up
+      changed_when: "'Started' in compose_up.stderr or 'Created' in compose_up.stderr"
+
+    - name: Проверить ответ приложения
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:5000/health"
+        status_code: 200
+      register: app_health
+      changed_when: false
+
+  handlers:
+    - name: reload nginx
+      ansible.builtin.service:
+        name: nginx
+        state: reloaded
