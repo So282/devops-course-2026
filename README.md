@@ -17,3 +17,4 @@ Git, Linux, Docker, CI/CD, Ansible, Terraform, Kubernetes.
 
 ## Полезные команды
 - git pull origin main - обновить локальную копию
+# Multi-remote test
